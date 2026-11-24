@@ -32,8 +32,10 @@ function generate_operation_subproblem(system::System,case_settings::NamedTuple,
         @info("Adding slack variables to ensure subproblems are always feasible")
         slack_penalty = 2*maximum(abs(coefficient(model[:eVariableCost],v)) for v in all_variables(model))
         eq_cons_to_be_relaxed =  get_ldes_constraints_to_relax(system);
-        less_ineq_cons_to_be_relaxed = get_policy_constraints_to_relax(system);
-        greater_ineq_cons_to_be_relaxed = Vector{ConstraintRef}();
+        # `AggregatedDemandConstraint` rows are `>=`, so the slack must enter them with the opposite sign.
+        policy_cons_to_be_relaxed = get_policy_constraints_to_relax(system);
+        less_ineq_cons_to_be_relaxed = filter(!is_greater_than_row, policy_cons_to_be_relaxed);
+        greater_ineq_cons_to_be_relaxed = filter(is_greater_than_row, policy_cons_to_be_relaxed);
         add_slack_variables!(model,slack_penalty,eq_cons_to_be_relaxed,less_ineq_cons_to_be_relaxed,greater_ineq_cons_to_be_relaxed)
     end
     
@@ -271,6 +273,8 @@ function get_ldes_constraints_to_relax(system::System)
     return balance_constraints
 end
 
+
+is_greater_than_row(c::ConstraintRef) = c.index isa MOI.ConstraintIndex{<:Any,<:MOI.GreaterThan}
 
 function get_policy_constraints_to_relax(system::System)
     policy_constraints = Vector{JuMPConstraint}();

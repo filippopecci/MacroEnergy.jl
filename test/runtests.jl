@@ -106,6 +106,10 @@ with_logger(test_logger) do
         include("test_benders_output_utilities.jl")
         include("test_benders_subproblems.jl")
     end
+
+    Test.@testset verbose = true "Benders Subproblem Slacks" begin
+        include("test_subproblem_policy_slacks.jl")
+    end
     
     Test.@testset verbose = true "Solve Status Checks" begin
         include("test_solve_status.jl")
