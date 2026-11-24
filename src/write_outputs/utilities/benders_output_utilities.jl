@@ -287,6 +287,9 @@ function extract_subproblem_results(system::System, scaling::Float64)
         slack_cost = compute_slack_cost(node)
         slack_cost > 0 && push!(cost_rows, (zone=zone, type=node_type, category=:UnmetPolicyPenalty, value=slack_cost * scaling^2))
     end
+    for (zone, slack_cost) in carbon_intensity_slack_costs(system)
+        slack_cost > 0 && push!(cost_rows, (zone=zone, type="CarbonIntensityConstraint", category=:UnmetPolicyPenalty, value=slack_cost * scaling^2))
+    end
     nsd_df = isempty(nsd_dfs) ? DataFrame() : reduce(vcat, nsd_dfs)
 
     # Build operational costs DataFrame

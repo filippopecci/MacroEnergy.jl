@@ -725,6 +725,14 @@ function get_detailed_costs(system::System, settings::NamedTuple, scaling::Float
             push!(values_undiscounted, slack_cost)
         end
     end
+    for (zone, slack_cost) in carbon_intensity_slack_costs(system)
+        slack_cost > 0 || continue
+        push!(zones, zone)
+        push!(types, "CarbonIntensityConstraint")
+        push!(categories, :UnmetPolicyPenalty)
+        push!(values_discounted, slack_cost)
+        push!(values_undiscounted, slack_cost)
+    end
 
     # Apply discounting
     period_index = system.time_data[:Electricity].period_index

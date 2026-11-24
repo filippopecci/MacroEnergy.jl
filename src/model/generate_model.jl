@@ -252,6 +252,8 @@ function planning_model!(system::System, model::Model)
 
     add_constraints_by_type!(system, model, PlanningConstraint)
 
+    add_carbon_intensity_budget_rows!(system, model)
+
 end
 
 function planning_model!(g, model::Model)
@@ -311,6 +313,8 @@ function operation_model!(a::AbstractAsset, model::Model)
 end
 
 function add_linking_variables!(system::System, model::Model)
+
+    add_carbon_intensity_budgets!(system, model)
 
     for location in system.locations
         add_linking_variables!(location, model)

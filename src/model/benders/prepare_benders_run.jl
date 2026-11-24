@@ -1,5 +1,7 @@
 function generate_decomposed_system(periods_full::Vector{System})
-    
+
+    foreach(prepare_carbon_intensity_for_benders!, periods_full)
+
     number_of_subperiods = sum(length(system.time_data[:Electricity].subperiods) for system in periods_full);
 
     system_decomp = Vector{System}(undef,number_of_subperiods)

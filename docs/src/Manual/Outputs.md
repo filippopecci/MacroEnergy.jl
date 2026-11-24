@@ -215,6 +215,8 @@ File names are shown with the default `.csv` extension. With [`OutputFormat`](@r
 | [`<case_name>.log`](@ref "manual-outputs-log-file") | Plain-text log of all messages emitted during the run | `log_to_file = true` (default) |
 | [`full_time_series/`](@ref "manual-outputs-full-timeseries") | Expanded time-series outputs covering all `TotalHoursModeled` hours | `WriteFullTimeseries = true` and TDR used |
 | [`benders_convergence.csv`](@ref "manual-outputs-benders") | Benders decomposition convergence metrics per iteration | Benders algorithm only |
+| [`carbon_intensity.csv`](@ref manual-outputs-carbon_intensity) | Emissions, output, realised intensity, slack and price of each carbon intensity standard; follows `OutputFormat.Duals` | System has a `CarbonIntensityConstraint` |
+| [`carbon_intensity_assets.csv`](@ref manual-outputs-carbon_intensity-assets) | Emissions, charged share and output of each producer under each standard; follows `OutputFormat.Duals` | System has a `CarbonIntensityConstraint` |
 
 ## [Reading All Periods as One Table](@id manual-outputs-reading-periods)
 

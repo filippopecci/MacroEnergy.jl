@@ -289,5 +289,6 @@ function get_policy_constraints_to_relax(system::System)
             end
         end
     end 
+    append!(policy_constraints, carbon_intensity_rows_to_relax(system))
     return policy_constraints
 end

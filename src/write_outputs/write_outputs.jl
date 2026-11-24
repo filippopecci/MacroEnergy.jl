@@ -245,6 +245,9 @@ function _write_benders_period_outputs(
 
         write_duals(results_dir, system, scaling, var_cost_discount)
     end
+    if has_carbon_intensity(system)
+        write_carbon_intensity(results_dir, system, collect_carbon_intensity_rows(bm.subproblems, period_idx, scaling), scaling, var_cost_discount)
+    end
 
     # Full time series reconstruction (if enabled and TDR is used)
     if settings.WriteFullTimeseries
@@ -324,6 +327,7 @@ function write_period_outputs(
         ensure_duals_available!(model)
         write_duals(results_dir, system, scaling, var_cost_discount)
     end
+    write_carbon_intensity(results_dir, system, scaling, var_cost_discount)
 
     # Full time series reconstruction (if enabled and TDR is used)
     if settings.WriteFullTimeseries
