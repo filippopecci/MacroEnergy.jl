@@ -467,17 +467,31 @@ _require_config(ct::CarbonIntensityConstraint) = ismissing(ct.config) && error(
     "$CARBON_INTENSITY_NAME has no configuration; it must be enabled with a config object in the `constraints` block",
 )
 
+# A node would otherwise build a policy budget for it (`node.jl`) and fail on the missing `rhs_policy` entry.
+function check_carbon_intensity_placement(system::System)
+    for n in system.locations
+        n isa Node && any(c -> c isa CarbonIntensityConstraint, n.constraints) && error(
+            "$CARBON_INTENSITY_NAME is system- or location-scoped and cannot be attached to node $(id(n)); " *
+            "configure it in the `constraints` block of `system_data.json` or of a `locations.json` entry",
+        )
+    end
+    return nothing
+end
+
 """
     add_carbon_intensity_budgets!(system, model)
 
 One free budget per subperiod for each pool of every [`CarbonIntensityConstraint`](@ref) of `system`.
 They are created with the linking variables, so a Benders subproblem receives them from the planning problem.
+Raises if a node carries a `CarbonIntensityConstraint`.
 """
 function add_carbon_intensity_budgets!(system::System, model::Model)
+    check_carbon_intensity_placement(system)
     for (ct, scope) in carbon_intensity_constraints(system)
         _require_config(ct)
         empty!(ct.budgets)
-        for standard in ct.config.standards, (pool, producers) in carbon_intensity_pools(system, standard, scope)
+        # Under Benders, `prepare_carbon_intensity_for_benders!` has already reported the pool warnings once.
+        for standard in ct.config.standards, (pool, producers) in carbon_intensity_pools(system, standard, scope; warn=!ct.decomposed)
             key = (standard.name, pool)
             ct.budgets[key] = @variable(
                 model,
@@ -598,10 +612,13 @@ end
     prepare_carbon_intensity_for_benders!(system)
 
 Mark every [`CarbonIntensityConstraint`](@ref) of `system` as decomposed, before the subproblems are copied
-from it: the priced slack then sits on each subperiod row, so a subproblem stays feasible.
+from it: the priced slack then sits on each subperiod row, so a subproblem stays feasible. The pool warnings
+are reported here, once per period; the planning problem and every subproblem then build the pools silently.
 """
 function prepare_carbon_intensity_for_benders!(system::System)
-    for (ct, _) in carbon_intensity_constraints(system)
+    for (ct, scope) in carbon_intensity_constraints(system)
+        _require_config(ct)
+        foreach(standard -> carbon_intensity_pools(system, standard, scope), ct.config.standards)
         ct.decomposed = true
     end
     return nothing

@@ -311,6 +311,13 @@ function test_pooling_and_scope()
         ct = with_standards!(system, :power => standard(; per_asset = true))
         model = build_test_model(system)
         @test name(ct.budgets[(:power, :gas_high)][2]) == "vCarbonIntensity_Budget_system_power_gas_high_period1[2]"
+
+        # On a node it raises before the node's policy budgets are built.
+        system = power_system()
+        ct = CarbonIntensityConstraint()
+        configure_constraint!(ct, raw_config(:power => standard()))
+        push!(only(n for n in system.locations if n isa Node && id(n) == :elec_A).constraints, ct)
+        @test_throws "cannot be attached to node elec_A" build_test_model(system)
     end
     return nothing
 end
@@ -472,6 +479,12 @@ function test_scaling_and_benders_rows()
         with_standards!(system, :priced => standard(; price_unmet_policy = 10.0), :hard => standard(; intensity = 0.45))
         build_test_model(system)
         @test length(MacroEnergy.carbon_intensity_rows_to_relax(system)) == 2
+
+        # Under Benders the pool warnings come once from the preparation, not from each subproblem's build.
+        system = power_system(; locations = (:A, :B))
+        with_standards!(system, :power => standard(); scope = :B)
+        @test_logs (:warn, r"no producer of Electricity in B") MacroEnergy.prepare_carbon_intensity_for_benders!(system)
+        @test_logs MacroEnergy.add_carbon_intensity_budgets!(system, Model())
 
         # Releasing a solved system drops every model reference.
         MacroEnergy.release_model_references!(system)

@@ -47,7 +47,8 @@ entry of `locations.json`:
 [Allocation](@ref user_carbon_intensity_allocation)). Shares lie in [0, 1] and sum to at most 1.
 
 At location scope (`locations.json`) the zone is that location, and `locations` raises. Unknown keys,
-invalid values, an empty `standards` object or a Boolean payload raise.
+invalid values, an empty `standards` object or a Boolean payload raise. So does a
+`CarbonIntensityConstraint` in a node's `constraints`, when the model is built.
 
 Each period has its own `constraints` block, so intensities can change from period to period.
 
