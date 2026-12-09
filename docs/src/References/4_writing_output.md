@@ -306,3 +306,10 @@ MacroEnergy.compute_flow_credit_payment
 MacroEnergy.get_flow_credits
 MacroEnergy.aggregate_flow_credits
 ```
+
+## Investment credit helpers
+
+```@docs
+MacroEnergy.compute_investment_credit
+MacroEnergy.get_investment_credits
+```

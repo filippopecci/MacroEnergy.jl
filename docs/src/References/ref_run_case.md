@@ -44,3 +44,13 @@ MacroEnergy.add_flow_credit_payment!
 MacroEnergy.set_operating_cost_lower_bounds!
 MacroEnergy.default_operating_cost_lower_bounds
 ```
+
+## Investment credit model accounting
+
+Each edge and storage calls `add_investment_credit_payment!` while adding its investment cost. The helper subtracts the credit directly from `eInvestmentFixedCost`, using the same cost attribute as the investment cost, so the credit is discounted with the other fixed costs in Monolithic models and in the Benders planning problem.
+
+The output helpers calculate the credit separately from the solved new capacity. See [Investment Credits Output](@ref manual-outputs-investment_credit).
+
+```@docs
+MacroEnergy.add_investment_credit_payment!
+```
