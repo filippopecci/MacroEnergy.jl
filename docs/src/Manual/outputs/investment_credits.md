@@ -1,6 +1,6 @@
 # [Investment Credits Output](@id manual-outputs-investment_credit)
 
-The credit file follows the `Costs` output controls. Set `WriteOutputs.Costs=false` to omit it. `OutputFormat.Costs`, or a global `OutputFormat`, selects `.csv`, `.csv.gz`, or `.parquet`. CSV is the default. Values retain full precision.
+The credit files, `investment_credits.csv` and [`investment_credit_budgets.csv`](@ref manual-outputs-investment_credit-budgets), follow the `Costs` output controls. Set `WriteOutputs.Costs=false` to omit them. `OutputFormat.Costs`, or a global `OutputFormat`, selects `.csv`, `.csv.gz`, or `.parquet`. CSV is the default. Values retain full precision.
 
 ## Contents
 
@@ -27,7 +27,7 @@ The file uses a fixed long format, independent of `OutputLayout`. Zero-rate comp
 | `commodity` | String | Commodity type of the component |
 | `investment_credit_rate` | Float64 | Share of the investment cost credited |
 | `credited_capacity` | Float64 | New capacity receiving the credit: all new capacity, or the credited capacity under an [investment credit budget](@ref investment_credit_budget) |
-| `overnight_credit` | Float64 | Credit on the overnight investment cost (`investment_credit_rate` times the `capex.csv` value), in original monetary units |
+| `overnight_credit` | Float64 | Credit on the overnight investment cost of the credited capacity, in original monetary units; without a budget, `investment_credit_rate` times the `capex.csv` value |
 | `annual_payment` | Float64 | Credit on the annualized investment cost |
 | `undiscounted_payment` | Float64 | Undiscounted credit over the payment years within the horizon: `annual_payment` times ``\min(\mathrm{CRP}, M_p)``, as for the undiscounted `Investment` cost |
 | `discounted_payment` | Float64 | Credit discounted to the case start |
@@ -66,7 +66,7 @@ Macro writes this file in each period's results directory, with one row per [`In
 
 ## [Configuration](@id manual-outputs-investment_credit-configuration)
 
-Set `investment_credit_rate` on an edge or storage with capacity, as described in [Investment Credits](@ref user_investment_credit). Output is written through the ordinary results workflow; it requires no separate output switch.
+Set `investment_credit_rate` on an edge or storage with capacity, as described in [Investment Credits](@ref user_investment_credit). To cap the credit, add an [`InvestmentCreditBudgetConstraint`](@ref investment_credit_budget) to `system_data.json` or `locations.json`. Output is written through the ordinary results workflow; it requires no separate output switch.
 
 ## [See Also](@id manual-outputs-investment_credit-see-also)
 
