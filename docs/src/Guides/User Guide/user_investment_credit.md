@@ -2,7 +2,7 @@
 
 ## Contents
 
-[Overview](@ref investment_credit_overview) | [Configure a Credit](@ref investment_credit_input) | [Accounting](@ref investment_credit_accounting) | [Multiple Periods](@ref investment_credit_periods) | [Outputs](@ref investment_credit_outputs)
+[Overview](@ref investment_credit_overview) | [Configure a Credit](@ref investment_credit_input) | [Accounting](@ref investment_credit_accounting) | [Budget](@ref investment_credit_budget) | [Multiple Periods](@ref investment_credit_periods) | [Outputs](@ref investment_credit_outputs)
 
 ## [Overview](@id investment_credit_overview)
 
@@ -52,9 +52,57 @@ Let ``r_y`` be the rate of component ``y`` and ``K_y`` its new capacity. The cre
 \text{eInvestmentFixedCost} \mathrel{+}= (1 - r_y)\, \text{pv\_period\_investment\_cost}(y)\, K_y.
 ```
 
-The credit does not add decision variables or constraints. Payment reports calculate the credit separately from the solved new capacity and the supplied rate. This separate reporting does not add the credit to the objective again.
+Without a [budget](@ref investment_credit_budget), the credit adds no decision variables or constraints. Payment reports calculate the credit separately from the solved new capacity and the supplied rate. This separate reporting does not add the credit to the objective again.
 
 The credit belongs to the planning problem. Operating costs are unchanged, so Benders models need no additional settings.
+
+## [Budget](@id investment_credit_budget)
+
+An `InvestmentCreditBudgetConstraint` caps the total credit given to the new capacity built in a period, either for the whole system or for one location. The `budget` is in currency and caps the overnight credit: the rate times the overnight investment cost of the credited capacity. This is the `overnight_credit` column of the [Investment Credits Output](@ref manual-outputs-investment_credit). The overnight investment cost is `investment_cost`. When only `annualized_investment_cost` is given, it is that cost divided by the capital recovery factor of `wacc`. A credited component in a budget's scope that gives only `annualized_investment_cost` also needs a `wacc`; otherwise building the model raises an error.
+
+For a system-wide budget, add the constraint to the `constraints` block of `system_data.json`:
+
+```json
+{
+    "constraints": {
+        "InvestmentCreditBudgetConstraint": { "budget": 10000000000.0 }
+    }
+}
+```
+
+For a location budget, add it to that location in `locations.json`:
+
+```json
+{
+    "locations": [
+        {
+            "id": "SE",
+            "constraints": {
+                "InvestmentCreditBudgetConstraint": { "budget": 2000000000.0 }
+            }
+        },
+        "NE"
+    ]
+}
+```
+
+`budget` must be a finite, non-negative number. A Boolean `true` is not a valid configuration.
+
+Each credited component ``y`` in the scope of a budget gets a credited new capacity ``s_y``, and its credit applies to ``s_y`` instead of its new capacity ``K_y``. With ``I_y`` the overnight investment cost:
+
+```math
+\begin{aligned}
+    0 \leq s_y &\leq K_y \\
+    \text{eInvestmentFixedCost} &\mathrel{+}= \text{pv\_period\_investment\_cost}(y)\, K_y - r_y\, \text{pv\_period\_investment\_cost}(y)\, s_y \\
+    \sum_{y \in \text{scope}} r_y\, I_y\, s_y &\leq \text{budget}
+\end{aligned}
+```
+
+The system-wide budget covers every credited component. A location budget covers the credited components in that location. An edge is located like in the [grouped capacity constraints](@ref "Per-location limits"): its own `location`, otherwise its end vertex's location, otherwise its start vertex's location. A storage uses its own `location`. All budgets of a period share ``s_y``, so a component in a location with its own budget counts against both budgets. Components outside every budget keep the credit on all their new capacity.
+
+A unit of credited capacity uses ``r_y I_y`` of the budget and lowers the period's investment cost by ``r_y\, \text{pv\_period\_investment\_cost}(y)``. Each unit of budget therefore saves ``\text{pv\_period\_investment\_cost}(y) / I_y`` on component ``y``: the capital recovery factor of `wacc` times the present-value annuity factor of the payment years within the horizon. This saving is equal across components only when they share `wacc` and `capital_recovery_period`.
+
+The budget is set per period, in that period's inputs. Parameter scaling scales it like other costs. Like the credit itself, the budget belongs to the planning problem, so it also applies in the Benders planning problem.
 
 ## [Multiple Periods](@id investment_credit_periods)
 
@@ -62,6 +110,6 @@ The rate in period ``p`` applies only to the new capacity built in period ``p``.
 
 ## [Outputs](@id investment_credit_outputs)
 
-The cost breakdown files include a negative `InvestmentCredit` category. The separate [Investment Credits Output](@ref manual-outputs-investment_credit) reports the credit by period, resource and component.
+The cost breakdown files include a negative `InvestmentCredit` category. The separate [Investment Credits Output](@ref manual-outputs-investment_credit) reports the credit by period, resource and component. With a budget, `credited_capacity` is the credited capacity ``s_y``, and [`investment_credit_budgets.csv`](@ref manual-outputs-investment_credit-budgets) reports each budget's use and shadow price. Without a budget, that file has one `all` row with an infinite budget and a zero shadow price.
 
 The cost total already includes the credit. Do not subtract the credit output again. A lower net model cost includes the subsidy transfer and does not imply an equal reduction in resource cost.

@@ -51,6 +51,8 @@ Each edge and storage calls `add_investment_credit_payment!` while adding its in
 
 The output helpers calculate the credit separately from the solved new capacity. See [Investment Credits Output](@ref manual-outputs-investment_credit).
 
+An [`InvestmentCreditBudgetConstraint`](@ref) moves the credit of the components in its scope from the new capacity to a credited capacity, created once per period by [`credited_capacity!`](@ref MacroEnergy.credited_capacity!). Output paths that rebuild `eInvestmentFixedCost` per component call [`add_credit_budget_correction!`](@ref MacroEnergy.add_credit_budget_correction!) so the budget is kept.
+
 ```@docs
 MacroEnergy.add_investment_credit_payment!
 ```

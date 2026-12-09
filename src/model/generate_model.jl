@@ -550,6 +550,23 @@ function compute_annualized_costs!(y::Union{AbstractEdge,AbstractStorage},settin
     return nothing
 end
 
+"""
+    overnight_investment_cost(y, discount_rate=missing)
+
+Overnight investment cost per unit of new capacity of `y`: its `investment_cost`, or, when only
+`annualized_investment_cost` is given, that cost divided by the capital recovery factor of `wacc`
+(`discount_rate` when `wacc` is missing).
+"""
+function overnight_investment_cost(y::Union{AbstractEdge,AbstractStorage}, discount_rate=missing)
+    cost = investment_cost(y)
+    iszero(cost) || return cost
+    annualized = annualized_investment_cost(y)
+    (isnothing(annualized) || iszero(annualized)) && return 0.0
+    w = ismissing(wacc(y)) ? discount_rate : wacc(y)
+    ismissing(w) && error("$(id(y)) gives only `annualized_investment_cost` and no `wacc`, so its overnight investment cost is unknown; set its `wacc` or `investment_cost`")
+    return annualized / capital_recovery_factor(w, capital_recovery_period(y))
+end
+
 function compute_annualized_costs!(g::Transformation,settings::NamedTuple)
     return nothing
 end

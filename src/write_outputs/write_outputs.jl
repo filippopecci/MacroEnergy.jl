@@ -220,6 +220,9 @@ function _write_benders_period_outputs(
         write_flow_credits(output_file(results_dir, "flow_credits", system, :Costs),
             aggregate_flow_credits(subproblems_data.flow_credits[subop_indices]), settings)
         write_investment_credits(output_file(results_dir, "investment_credits", system, :Costs), system, settings, scaling)
+        # Benders planning duals are not reported, so the budget shadow price is NaN.
+        write_investment_credit_budgets(output_file(results_dir, "investment_credit_budgets", system, :Costs), system, settings, scaling;
+            shadow_price = false)
     end
     # CAPEX results (investment cost × new capacity)
     output_enabled(system, :Capex) &&
@@ -295,6 +298,7 @@ function write_period_outputs(
         write_detailed_costs(results_dir, system, model, settings, scaling)
         write_flow_credits(output_file(results_dir, "flow_credits", system, :Costs), system, settings, scaling)
         write_investment_credits(output_file(results_dir, "investment_credits", system, :Costs), system, settings, scaling)
+        write_investment_credit_budgets(output_file(results_dir, "investment_credit_budgets", system, :Costs), system, settings, scaling)
     end
     # CAPEX results (investment cost × new capacity)
     output_enabled(system, :Capex) &&

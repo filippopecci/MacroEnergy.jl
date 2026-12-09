@@ -55,3 +55,18 @@ MacroEnergy.add_model_constraint!(ct::MaxNewCapacityConstraint, location::MacroE
 MacroEnergy.use_subperiod_policy_slacks!
 MacroEnergy.policy_slack_quantity
 ```
+
+## Investment credit budget
+
+```@docs
+MacroEnergy.InvestmentCreditBudgetConstraint
+MacroEnergy.InvestmentCreditBudgetConstraintConfig
+MacroEnergy.add_model_constraint!(ct::InvestmentCreditBudgetConstraint, system::MacroEnergy.System, model::Model)
+MacroEnergy.add_model_constraint!(ct::InvestmentCreditBudgetConstraint, location::MacroEnergy.Location, model::Model)
+MacroEnergy.credited_components
+MacroEnergy.investment_credit_budgets
+MacroEnergy.credited_capacity!
+MacroEnergy.credited_capacity_values
+MacroEnergy.add_credit_budget_correction!
+MacroEnergy.overnight_investment_cost
+```

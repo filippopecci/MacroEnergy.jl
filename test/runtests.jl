@@ -122,6 +122,7 @@ with_logger(test_logger) do
 
     Test.@testset verbose = true "Investment Credits" begin
         include("test_investment_credit.jl")
+        include("test_investment_credit_budget.jl")
     end
 
     Test.@testset verbose = true "Carbon Intensity" begin

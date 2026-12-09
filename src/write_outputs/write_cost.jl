@@ -158,6 +158,7 @@ function compute_fixed_costs!(system::System, model::Model, cost_type::Symbol=:P
     for a in system.assets
         compute_fixed_costs!(a, model, cost_type)
     end
+    add_credit_budget_correction!(model, system, cost_type === :PV ? pv_period_investment_cost : cf_period_investment_cost)
 end
 
 function compute_fixed_costs!(a::AbstractAsset, model::Model, cost_type::Symbol=:PV)
@@ -178,6 +179,7 @@ function compute_investment_costs!(system::System, model::Model, cost_type::Func
     for a in system.assets
         compute_investment_costs!(a, model, cost_type)
     end
+    add_credit_budget_correction!(model, system, cost_type)
 end
 
 function compute_investment_costs!(a::AbstractAsset, model::Model, cost_type::Function=pv_period_investment_cost)
@@ -622,6 +624,7 @@ function get_detailed_costs(system::System, settings::NamedTuple, scaling::Float
     values_discounted = Float64[]
     values_undiscounted = Float64[]
     attributed_fuel_cost_by_node = Dict{Symbol,Float64}()
+    credited = credited_capacity_values(system)
 
     edges, edge_asset_map = get_edges(system, return_ids_map=true)
     storages, storage_asset_map = get_storages(system, return_ids_map=true)
@@ -629,7 +632,7 @@ function get_detailed_costs(system::System, settings::NamedTuple, scaling::Float
     # Collect edge costs (Investment/FixedOM are both discounted and undiscounted at period start; VariableOM/Fuel/Startup will be discounted later)
     for e in edges
         inv_pv, inv_cf = compute_investment_cost(e)
-        credit_pv, credit_cf = compute_investment_credit(e)
+        credit_pv, credit_cf = compute_investment_credit(e, credited)
         fom_pv, fom_cf = compute_fixed_om_cost(e)
         vom = compute_variable_om_cost(e)
         fuel = compute_fuel_cost(e)
@@ -667,7 +670,7 @@ function get_detailed_costs(system::System, settings::NamedTuple, scaling::Float
     # Collect storage costs (Investment/FixedOM are both discounted and undiscounted at period start)
     for g in storages
         inv_pv, inv_cf = compute_investment_cost(g)
-        credit_pv, credit_cf = compute_investment_credit(g)
+        credit_pv, credit_cf = compute_investment_credit(g, credited)
         fom_pv, fom_cf = compute_fixed_om_cost(g)
 
         (inv_pv == 0 && inv_cf == 0 && fom_pv == 0 && fom_cf == 0) && continue
@@ -830,6 +833,7 @@ function get_fixed_costs_benders(system::System, settings::NamedTuple, scaling::
     categories = Symbol[]
     values_discounted = Float64[]
     values_undiscounted = Float64[]
+    credited = credited_capacity_values(system)
 
     edges, edge_asset_map = get_edges(system, return_ids_map=true)
     storages, storage_asset_map = get_storages(system, return_ids_map=true)
@@ -837,7 +841,7 @@ function get_fixed_costs_benders(system::System, settings::NamedTuple, scaling::
     # Collect fixed costs from edges (Investment/FixedOM are both discounted and undiscounted at period start)
     for e in edges
         inv_pv, inv_cf = compute_investment_cost(e)
-        credit_pv, credit_cf = compute_investment_credit(e)
+        credit_pv, credit_cf = compute_investment_credit(e, credited)
         fom_pv, fom_cf = compute_fixed_om_cost(e)
 
         (inv_pv == 0 && inv_cf == 0 && fom_pv == 0 && fom_cf == 0) && continue
@@ -858,7 +862,7 @@ function get_fixed_costs_benders(system::System, settings::NamedTuple, scaling::
     # Collect fixed costs from storages (Investment/FixedOM are both discounted and undiscounted at period start)
     for g in storages
         inv_pv, inv_cf = compute_investment_cost(g)
-        credit_pv, credit_cf = compute_investment_credit(g)
+        credit_pv, credit_cf = compute_investment_credit(g, credited)
         fom_pv, fom_cf = compute_fixed_om_cost(g)
 
         (inv_pv == 0 && inv_cf == 0 && fom_pv == 0 && fom_cf == 0) && continue
