@@ -108,8 +108,10 @@ end
 function optimizer_for(algorithm)
     options = ("output_flag" => false, "primal_feasibility_tolerance" => 1e-9,
         "dual_feasibility_tolerance" => 1e-9)
+    # Benders planning and subproblems use HiGHS ipx, with HiGHS's default crossover.
+    benders_options = (options..., "solver" => "ipx")
     return algorithm == "Monolithic" ? ME.create_optimizer(HiGHS.Optimizer, nothing, options) :
-        ME.create_optimizer_benders(HiGHS.Optimizer, HiGHS.Optimizer, options, options)
+        ME.create_optimizer_benders(HiGHS.Optimizer, HiGHS.Optimizer, benders_options, benders_options)
 end
 
 function test_inputs_and_bounds()
