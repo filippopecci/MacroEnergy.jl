@@ -80,7 +80,7 @@ Internally, Macro splits categories into two groups that use different discounti
 | Category | Discounted | Undiscounted |
 |---|---|---|
 | `Investment` | Annualized capital expenditure (CAPEX), amortized over the capital recovery period via CRF and then present-valued over the years the asset operates within the modeling horizon | Lump-sum CAPEX multiplied by the capital recovery factor (CRF) to annualize it, then multiplied by the number of years the asset operates within the modeling horizon (up to the CRP) |
-| `InvestmentCredit` | Negative investment credit: `investment_credit_rate` times the discounted `Investment` cost of the component | Negative investment credit: `investment_credit_rate` times the undiscounted `Investment` cost of the component |
+| `InvestmentCredit` | Negative investment credit: `investment_credit_rate` times the discounted `Investment` cost of the component's credited capacity (all its new capacity, or less under an [investment credit budget](@ref investment_credit_budget)) | Negative investment credit: `investment_credit_rate` times the undiscounted `Investment` cost of the component's credited capacity |
 | `FixedOM` | Annual fixed operations and maintenance cost, present-valued over the period length | Annual fixed operations and maintenance cost multiplied by the period length |
 
 System totals already include the `InvestmentCredit` category. The separate [Investment Credits Output](@ref manual-outputs-investment_credit) reports positive credits by resource; do not subtract them again.
@@ -132,7 +132,7 @@ Given these definitions, the cost categories are computed as follows:
 | Category | Discounted value | Undiscounted value |
 |---|---|---|
 | `Investment` | $\text{CAPEX} \times \text{CRF}(DR, \text{CRP}) \times \text{PVAF}(DR,\, \min(\text{CRP},\, M_i)) \times \text{DF}(DR, N_i)$ | $\text{CAPEX} \times \text{CRF}(DR, \text{CRP}) \times \min(\text{CRP},\, M_i)$ |
-| `InvestmentCredit` | $-r \times$ the discounted `Investment` value | $-r \times$ the undiscounted `Investment` value |
+| `InvestmentCredit` | $-r \times$ the discounted `Investment` value, with the credited capacity in place of the new capacity in CAPEX | $-r \times$ the undiscounted `Investment` value, with the same substitution |
 | `FixedOM` | annual fixed O&M $\times\, \text{PVAF}(DR, L_i) \times \text{DF}(DR, N_i)$ | annual fixed O&M $\times\, L_i$ |
 
 !!! note "Myopic investment cost reporting"

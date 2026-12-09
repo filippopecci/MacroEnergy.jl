@@ -8,7 +8,7 @@
 
 An investment credit reduces the investment cost of new capacity by a fixed share. Investment tax credits (ITCs) are one application. Users choose the purpose and the eligible components. Macro records the credit separately from the investment cost.
 
-Enter a positive `investment_credit_rate` when a credit applies, or zero when it does not. The model subtracts the credit once from the investment cost. Keep `investment_cost` at its value before the credit.
+Enter a positive `investment_credit_rate` when a credit applies, or zero when it does not. The model subtracts the credit once from the investment cost. Keep `investment_cost` at its value before the credit. An optional [budget](@ref investment_credit_budget) caps the total credit of a period, for the whole system or for one location.
 
 !!! warning "Avoid counting the credit twice"
     If an input previously included a credit as a lower `investment_cost`, restore the cost before setting `investment_credit_rate`.
@@ -52,7 +52,7 @@ Let ``r_y`` be the rate of component ``y`` and ``K_y`` its new capacity. The cre
 \text{eInvestmentFixedCost} \mathrel{+}= (1 - r_y)\, \text{pv\_period\_investment\_cost}(y)\, K_y.
 ```
 
-Without a [budget](@ref investment_credit_budget), the credit adds no decision variables or constraints. Payment reports calculate the credit separately from the solved new capacity and the supplied rate. This separate reporting does not add the credit to the objective again.
+Without a [budget](@ref investment_credit_budget), the credit adds no decision variables or constraints. Payment reports calculate the credit separately from the solved new capacity (the credited capacity under a budget) and the supplied rate. This separate reporting does not add the credit to the objective again.
 
 The credit belongs to the planning problem. Operating costs are unchanged, so Benders models need no additional settings.
 
