@@ -208,6 +208,10 @@ function update_with_planning_solution!(system::System, planning_variable_values
         update_with_planning_solution!(a, planning_variable_values)
     end
 
+    for (_, ct) in investment_credit_budgets(system)
+        update_with_planning_solution!(ct, planning_variable_values)
+    end
+
 end
 function update_with_planning_solution!(a::AbstractAsset, planning_variable_values::Dict)
 

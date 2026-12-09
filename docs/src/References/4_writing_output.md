@@ -312,4 +312,6 @@ MacroEnergy.aggregate_flow_credits
 ```@docs
 MacroEnergy.compute_investment_credit
 MacroEnergy.get_investment_credits
+MacroEnergy.get_investment_credit_budgets
+MacroEnergy.write_investment_credit_budgets
 ```
