@@ -69,6 +69,7 @@ function generate_model(case::Case, opt::Dict{Symbol,Dict{Symbol,Any}}, ::Bender
     optimizer = create_optimizer(planning_optimizer[:solver], opt_env(planning_optimizer[:solver]), planning_optimizer[:attributes])
     set_optimizer(planning_model, optimizer)
     set_silent(planning_model)
+    use_subperiod_policy_slacks!(planning_model)
     
     @info("Generating planning problem")
     start_time = time()
@@ -111,6 +112,7 @@ function generate_model(system::System, opt::Dict{Symbol,Dict{Symbol,Any}}, sett
     optimizer = create_optimizer(planning_optimizer[:solver], opt_env(planning_optimizer[:solver]), planning_optimizer[:attributes])
     set_optimizer(model, optimizer)
     set_silent(model)
+    use_subperiod_policy_slacks!(model)
     
     @info("Generating planning problem for period $(period_index(system))")
     

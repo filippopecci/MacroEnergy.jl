@@ -52,12 +52,10 @@ Base.@kwdef mutable struct CarbonIntensityConstraint <: PolicyConstraint
     # Per-subperiod rows of each pool.
     constraint_ref::Union{Missing,OrderedDict{CarbonIntensityKey,Any}} = missing
     config::Union{Missing,CarbonIntensityConstraintConfig} = missing
-    # Set before a Benders decomposition: the priced slack moves from the period row to each subperiod row.
-    decomposed::Bool = false
     budgets::OrderedDict{CarbonIntensityKey,Any} = OrderedDict{CarbonIntensityKey,Any}()
-    # The period row `sum(budgets) - slack <= 0` of each pool, in the planning problem.
+    # The period row `sum(budgets) - slack == 0` of each pool, in the planning problem.
     budget_ref::OrderedDict{CarbonIntensityKey,Any} = OrderedDict{CarbonIntensityKey,Any}()
-    # One slack per pool (Monolithic) or one per subperiod (Benders subproblem).
+    # One slack per pool, or one per subperiod under Benders (`subperiod_policy_slacks`).
     slacks::OrderedDict{CarbonIntensityKey,Any} = OrderedDict{CarbonIntensityKey,Any}()
     # Share of each producer's emissions charged to each standard, keyed by (standard, asset id).
     shares::OrderedDict{CarbonIntensityKey,Any} = OrderedDict{CarbonIntensityKey,Any}()
@@ -458,8 +456,9 @@ end
 
 ########################## Model ##########################
 
-budget_name(scope, key::CarbonIntensityKey, period) =
-    "vCarbonIntensity_Budget_$(scope_name(scope))_$(key[1])$(key[2] === :pool ? "" : "_$(key[2])")_period$(period)"
+# `kind` is `:Budget` or `:Slack`, as in the node policy variables `v<Type>_<kind>_<node>_period<p>`.
+carbon_intensity_variable_name(kind::Symbol, scope, key::CarbonIntensityKey, period) =
+    "vCarbonIntensity_$(kind)_$(scope_name(scope))_$(key[1])$(key[2] === :pool ? "" : "_$(key[2])")_period$(period)"
 
 standard_by_name(ct::CarbonIntensityConstraint, name::Symbol) = only(s for s in ct.config.standards if s.name == name)
 
@@ -490,13 +489,12 @@ function add_carbon_intensity_budgets!(system::System, model::Model)
     for (ct, scope) in carbon_intensity_constraints(system)
         _require_config(ct)
         empty!(ct.budgets)
-        # Under Benders, `prepare_carbon_intensity_for_benders!` has already reported the pool warnings once.
-        for standard in ct.config.standards, (pool, producers) in carbon_intensity_pools(system, standard, scope; warn=!ct.decomposed)
+        for standard in ct.config.standards, (pool, producers) in carbon_intensity_pools(system, standard, scope; warn=false)
             key = (standard.name, pool)
             ct.budgets[key] = @variable(
                 model,
                 [w in subperiod_indices(reference_edge(producers))],
-                base_name = budget_name(scope, key, period_index(system)),
+                base_name = carbon_intensity_variable_name(:Budget, scope, key, period_index(system)),
             )
         end
     end
@@ -506,25 +504,26 @@ end
 """
     add_carbon_intensity_budget_rows!(system, model)
 
-The period row of each pool: the budgets sum to at most 0, or to exactly 0 under Benders. With a
-`price_unmet_policy` and no Benders decomposition, a priced slack on this row lets the pool exceed the standard.
+The period row `sum(budgets) - slack == 0` of each pool, as the node policy rows of `planning_model!`.
+The priced slack sits here outside Benders (see [`use_subperiod_policy_slacks!`](@ref)). Only the
+planning problem builds this row, once per period, so the pool warnings are reported here.
 """
 function add_carbon_intensity_budget_rows!(system::System, model::Model)
     for (ct, scope) in carbon_intensity_constraints(system)
         empty!(ct.budget_ref)
-        for (key, budgets) in ct.budgets
+        for standard in ct.config.standards, pool in keys(carbon_intensity_pools(system, standard, scope))
+            key = (standard.name, pool)
             total = AffExpr(0.0)
-            foreach(b -> add_to_expression!(total, b), budgets)
-            price = standard_by_name(ct, first(key)).price_unmet_policy
-            if !ct.decomposed && !isnothing(price)
+            foreach(b -> add_to_expression!(total, b), ct.budgets[key])
+            price = standard.price_unmet_policy
+            if !isnothing(price) && !subperiod_policy_slacks(model)
                 slack = @variable(model, lower_bound = 0.0,
-                    base_name = replace(budget_name(scope, key, period_index(system)), "_Budget_" => "_Slack_"))
+                    base_name = carbon_intensity_variable_name(:Slack, scope, key, period_index(system)))
                 ct.slacks[key] = slack
                 add_to_expression!(model[:eVariableCost]::AffExpr, price, slack)
                 add_to_expression!(total, -1.0, slack)
             end
-            # Under Benders the budgets split exactly the standard's allowance, as the node policy budgets do.
-            ct.budget_ref[key] = ct.decomposed ? @constraint(model, total == 0) : @constraint(model, total <= 0)
+            ct.budget_ref[key] = @constraint(model, total == 0)
         end
     end
     return nothing
@@ -542,11 +541,12 @@ For every standard and pool, and every subperiod ``w``:
 \end{aligned}
 ```
 
-with ``\sum_w B_w \leq s`` in the planning problem (``= 0`` under Benders). ``Q_a`` are the producer's output edges of the
+with ``\sum_w B_w - s = 0`` in the planning problem. ``Q_a`` are the producer's output edges of the
 standard's commodity, ``E_a`` its CO2 edges (``\sigma_e = +1`` into a node, ``-1`` drawn from one),
 ``\alpha_a`` the share of its emissions charged to the standard ([`carbon_intensity_share`](@ref)), ``I``
 the standard and ``W_w`` the subperiod weight. The slack ``s \geq 0`` costs `price_unmet_policy` per
-tonne and is 0 without one; under Benders it moves to each subperiod row as ``W_w s_w``.
+tonne and is 0 without one; under Benders it moves to each subperiod row as ``W_w s_w``, as for
+`CO2CapConstraint` (see [`use_subperiod_policy_slacks!`](@ref)).
 """
 function add_model_constraint!(ct::CarbonIntensityConstraint, system::System, model::Model)
     return build_carbon_intensity!(ct, system, model, nothing)
@@ -592,9 +592,9 @@ function build_carbon_intensity!(ct::CarbonIntensityConstraint, system::System, 
             end
         end
         price = standard.price_unmet_policy
-        if ct.decomposed && !isnothing(price)
+        if !isnothing(price) && subperiod_policy_slacks(model)
             slack = @variable(model, [w in subperiod_indices(reference)], lower_bound = 0.0,
-                base_name = replace(budget_name(scope, key, period_index(system)), "_Budget_" => "_Slack_"))
+                base_name = carbon_intensity_variable_name(:Slack, scope, key, period_index(system)))
             ct.slacks[key] = slack
             for w in subperiod_indices(reference)
                 weight = subperiod_weight(reference, w)
@@ -604,22 +604,6 @@ function build_carbon_intensity!(ct::CarbonIntensityConstraint, system::System, 
         end
         budgets = ct.budgets[key]
         ct.constraint_ref[key] = @constraint(model, [w in subperiod_indices(reference)], balance[w] <= budgets[w])
-    end
-    return nothing
-end
-
-"""
-    prepare_carbon_intensity_for_benders!(system)
-
-Mark every [`CarbonIntensityConstraint`](@ref) of `system` as decomposed, before the subproblems are copied
-from it: the priced slack then sits on each subperiod row, so a subproblem stays feasible. The pool warnings
-are reported here, once per period; the planning problem and every subproblem then build the pools silently.
-"""
-function prepare_carbon_intensity_for_benders!(system::System)
-    for (ct, scope) in carbon_intensity_constraints(system)
-        _require_config(ct)
-        foreach(standard -> carbon_intensity_pools(system, standard, scope), ct.config.standards)
-        ct.decomposed = true
     end
     return nothing
 end

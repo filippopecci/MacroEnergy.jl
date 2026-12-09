@@ -58,7 +58,7 @@ CO₂ cap duals are the shadow prices of CO₂ cap budget constraints. In power 
 |---|---|---|
 | `Node` | String | Identifier of the CO₂ cap node (the node on which the cap constraint is defined) |
 | `CO2_Shadow_Price` | Float64 | (Discounted) shadow price of the CO₂ cap constraint (\$/tonne CO₂) — the marginal cost of tightening the cap by 1 tonne |
-| `CO2_Slack` | Float64 | Weighted sum over subperiods of the CO₂ cap slack (tonnes by which the cap is exceeded); empty for nodes without a slack |
+| `CO2_Slack` | Float64 | CO₂ cap slack over the period (tonnes by which the cap is exceeded): the period slack, or the weighted sum of the subperiod slacks under Benders; empty for nodes without a slack |
 
 ### Interpretation
 

@@ -7,6 +7,7 @@ function generate_operation_subproblem(system::System,case_settings::NamedTuple,
     else
         Model()
     end
+    use_subperiod_policy_slacks!(model)
 
     # Linking variables are always named: MacroEnergySolvers looks them up with `variable_by_name`
     # to fix them to the planning solution and to read their duals.

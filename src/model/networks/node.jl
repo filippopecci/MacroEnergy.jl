@@ -202,6 +202,9 @@ function define_available_capacity!(n::Node, model::Model)
     return nothing
 end
 
+# The term a priced slack adds to a policy's period row; zero for a policy without one.
+period_policy_slack_term(::PolicyConstraint, ::Node, ::Model) = 0.0
+
 function planning_model!(n::Node, model::Model)
 
     ### DEFAULT CONSTRAINTS ###
@@ -212,7 +215,8 @@ function planning_model!(n::Node, model::Model)
             ct_type = typeof(n.constraints[ct])
             n.policy_budgeting_constraints[ct_type] = @constraint(
                 model,
-                sum(n.policy_budgeting_vars[Symbol(string(ct_type) * "_Budget")]) ==
+                sum(n.policy_budgeting_vars[Symbol(string(ct_type) * "_Budget")]) +
+                period_policy_slack_term(n.constraints[ct], n, model) ==
                 rhs_policy(n, ct_type)
             )
         end

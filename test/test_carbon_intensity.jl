@@ -465,11 +465,17 @@ function test_scaling_and_benders_rows()
             @test isequal(ismissing.(a.out.pools.slack), ismissing.(b.out.pools.slack))
         end
 
-        # The decomposed form puts the priced slack on each subperiod row; the optimum is the same.
+        # Outside Benders the priced slack is one variable on the period row.
         system = power_system(; low_availability = [0.0, 0.0, 1.0, 1.0])
         ct = with_standards!(system, :power => standard(; price_unmet_policy = 10.0))
-        MacroEnergy.prepare_carbon_intensity_for_benders!(system)
-        model = build_test_model(system)
+        build_test_model(system)
+        @test ct.slacks[(:power, :pool)] isa VariableRef
+        @test name(ct.slacks[(:power, :pool)]) == "vCarbonIntensity_Slack_system_power_period1"
+
+        # The Benders form puts the priced slack on each subperiod row; the optimum is the same.
+        system = power_system(; low_availability = [0.0, 0.0, 1.0, 1.0])
+        ct = with_standards!(system, :power => standard(; price_unmet_policy = 10.0))
+        model = build_test_model(system; subperiod_policy_slacks = true)
         @test length(ct.slacks[(:power, :pool)]) == 2
         @test objective_value(model) ≈ objective_value(solve(1.0; price = 10.0).model) rtol = 1e-8
         @test only(results(system).pools.slack) ≈ 0.1 * Q atol = 1e-6
@@ -480,11 +486,12 @@ function test_scaling_and_benders_rows()
         build_test_model(system)
         @test length(MacroEnergy.carbon_intensity_rows_to_relax(system)) == 2
 
-        # Under Benders the pool warnings come once from the preparation, not from each subproblem's build.
+        # The pool warnings come once per period from the planning problem's period row, not from each subproblem's build.
         system = power_system(; locations = (:A, :B))
         with_standards!(system, :power => standard(); scope = :B)
-        @test_logs (:warn, r"no producer of Electricity in B") MacroEnergy.prepare_carbon_intensity_for_benders!(system)
-        @test_logs MacroEnergy.add_carbon_intensity_budgets!(system, Model())
+        model = Model()
+        @test_logs MacroEnergy.add_carbon_intensity_budgets!(system, model)
+        @test_logs (:warn, r"no producer of Electricity in B") MacroEnergy.add_carbon_intensity_budget_rows!(system, model)
 
         # Releasing a solved system drops every model reference.
         MacroEnergy.release_model_references!(system)

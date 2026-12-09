@@ -11,14 +11,17 @@ Constraint the CO2 emissions of CO2 on a CO2 node `n` to be less than or equal t
 If the `price_unmet_policy` is also specified, then a slack variable is added to the constraint to allow for the CO2 emissions to exceed the value of the `rhs_policy`, incurring in a penalty cost specified in the `price_unmet_policy` for the `CO2CapConstraint` constraint type.
 Please check the example case in the [MacroEnergyExamples.jl repository](https://github.com/macroenergy/MacroEnergyExamples.jl), or the page [Adding a CO₂ cap constraint](@ref) of the documentation for more information on how to specify the `rhs_policy` and `price_unmet_policy` for the `CO2CapConstraint` constraint type.
 
-Therefore, the functional form of the constraint is:
+The cap is split into one free budget ``B_w`` per subperiod ``w`` with weight ``W_w``. Therefore, the functional form of the constraint is:
 
 ```math
 \begin{aligned}
-    \sum_{t \in \text{time\_interval(n)}} \text{emissions(n, t)} - \text{slack(n)} \leq \text{rhs\_policy(n)}
+    \sum_{t \in w} W_w\, \text{emissions(n, t)} - W_w s_w &\leq B_w \quad \forall w \\
+    \sum_w B_w - s &= \text{rhs\_policy(n)}
 \end{aligned}
 ```
 "Emissions" in the above equation is the net balance of CO2 flows into and out of the CO2 node `n`.
+With a `price_unmet_policy`, the slack is the period slack ``s \geq 0``, or under Benders one slack
+``s_w \geq 0`` per subperiod so that each subproblem stays feasible; both cost `price_unmet_policy` per tonne.
 
 !!! note "Enabling CO2 emissions for an asset"
     **For modelers**: To allow for an asset to contribute to the CO2 emissions of a CO2 node, the asset must have an "emissions" key in its `balance_data` dictionary. The value of this key should be the `emission_rate` of the asset.
@@ -37,7 +40,7 @@ function add_model_constraint!(ct::CO2CapConstraint, n::Node{CO2}, model::Model)
         )
     end
 
-    if haskey(price_unmet_policy(n), ct_type)
+    if haskey(price_unmet_policy(n), ct_type) && subperiod_policy_slacks(model)
         n.policy_slack_vars[Symbol(string(ct_type) * "_Slack")] = @variable(
             model,
             [w in subperiod_indices(n)],
@@ -67,4 +70,18 @@ function add_model_constraint!(ct::CO2CapConstraint, n::Node{CO2}, model::Model)
         n.policy_budgeting_vars[Symbol(string(ct_type) * "_Budget")][w]
     )
 
+end
+
+# Outside Benders the priced slack sits on the period row, `sum(budget) - slack == rhs_policy`.
+function period_policy_slack_term(ct::CO2CapConstraint, n::Node, model::Model)
+    ct_type = typeof(ct)
+    (haskey(price_unmet_policy(n), ct_type) && !subperiod_policy_slacks(model)) || return 0.0
+    slack = @variable(
+        model,
+        lower_bound = 0.0,
+        base_name = "v" * string(ct_type) * "_Slack_$(id(n))_period$(period_index(n))"
+    )
+    n.policy_slack_vars[Symbol(string(ct_type) * "_Slack")] = slack
+    add_to_expression!(model[:eVariableCost]::AffExpr, price_unmet_policy(n, ct_type), slack)
+    return -slack
 end

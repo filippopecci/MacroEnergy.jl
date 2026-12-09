@@ -345,7 +345,8 @@ end
 @doc raw"""
     compute_slack_cost(n::Node)
 
-Compute unmet policy (slack) cost for a node: sum over time of `subperiod_weight * price_unmet_policy * policy_slack_vars`.
+Compute unmet policy (slack) cost for a node: `price_unmet_policy` times the period slack, or times
+`subperiod_weight * policy_slack_vars` summed over the subperiods under Benders (see [`policy_slack_quantity`](@ref)).
 Only applicable to nodes with policy constraints.
 Returns a Float64 value.
 """
@@ -355,10 +356,7 @@ function compute_slack_cost(n::Node)::Float64
     for (ct_type, penalty_price) in price_unmet_policy(n)
         slack_var_key = Symbol(string(ct_type) * "_Slack")
         if haskey(policy_slack_vars(n), slack_var_key)
-            slack_vars = policy_slack_vars(n)[slack_var_key]
-            for w in subperiod_indices(n)
-                slack_cost += subperiod_weight(n, w) * penalty_price * value(slack_vars[w])
-            end
+            slack_cost += penalty_price * policy_slack_quantity(policy_slack_vars(n)[slack_var_key], n)
         end
     end
     

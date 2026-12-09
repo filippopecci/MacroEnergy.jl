@@ -110,13 +110,15 @@ function case_settings()
     )
 end
 
-function build_test_model(system)
+# `subperiod_policy_slacks` builds the Benders form of the priced policies in one model.
+function build_test_model(system; subperiod_policy_slacks::Bool = false)
     settings = case_settings()
     compute_annualized_costs!(system, settings)
     discount_fixed_costs!(system, settings)
 
     model = Model(HiGHS.Optimizer)
     set_silent(model)
+    subperiod_policy_slacks && MacroEnergy.use_subperiod_policy_slacks!(model)
 
     vref = @variable(model, base_name = "vREF")
     fix(vref, 1.0; force = true)

@@ -48,3 +48,10 @@ MacroEnergy.add_model_constraint!(ct::MinCapacityConstraint, location::MacroEner
 MacroEnergy.add_model_constraint!(ct::MaxNewCapacityConstraint, system::MacroEnergy.System, model::Model)
 MacroEnergy.add_model_constraint!(ct::MaxNewCapacityConstraint, location::MacroEnergy.Location, model::Model)
 ```
+
+## Policy slacks
+
+```@docs
+MacroEnergy.use_subperiod_policy_slacks!
+MacroEnergy.policy_slack_quantity
+```

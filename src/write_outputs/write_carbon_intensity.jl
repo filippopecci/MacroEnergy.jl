@@ -5,12 +5,8 @@ const CarbonIntensityPoolKey = NTuple{3,Symbol}    # (scope, standard, pool)
 const CarbonIntensityAssetKey = NTuple{4,Symbol}   # (scope, standard, pool, asset)
 
 # Period-weighted slack of a pool in model units, or `missing` without a price.
-function carbon_intensity_slack(ct::CarbonIntensityConstraint, key::CarbonIntensityKey, reference::AbstractEdge)
-    haskey(ct.slacks, key) || return missing
-    slack = ct.slacks[key]
-    ct.decomposed || return value(slack)
-    return sum(subperiod_weight(reference, w) * value(slack[w]) for w in subperiod_indices(reference))
-end
+carbon_intensity_slack(ct::CarbonIntensityConstraint, key::CarbonIntensityKey, reference::AbstractEdge) =
+    haskey(ct.slacks, key) ? policy_slack_quantity(ct.slacks[key], reference) : missing
 
 """
     carbon_intensity_result_rows(system, scaling)

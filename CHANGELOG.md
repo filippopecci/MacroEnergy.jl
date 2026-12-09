@@ -32,6 +32,7 @@ and this project follows Julia package versioning through `Project.toml` release
 - Location loading now creates each location and its declared nodes before loading independent nodes and assets. Node and location IDs share one namespace, with collisions rejected by both registration methods. Input validation also rejects duplicate commodity nodes within a location and conflicting location assignments as objects are loaded or registered.
 - `Battery`, `GasStorage` and `HydroRes` add `LongDurationStorageImplicitMinMaxConstraint` to a long-duration storage only when the subperiods are representative. Otherwise the constraint was redundant, and building it only logged a warning.
 - Multi-System TDR copies configured asset directories to `inputs/system_<n>/assets`, avoiding repeated source directory names such as `assets/assets_1` when the destination is free of other dependencies.
+- Outside Benders, a `CO2CapConstraint` with `price_unmet_policy` has one slack on its period row, `sum(budget) - slack == rhs_policy`, instead of one slack per subperiod. A binding cap then fixes every subperiod budget; the cost and the `CO2_Slack` output are unchanged. Benders subproblems keep one slack per subperiod, so each stays feasible.
 
 ### Fixed
 

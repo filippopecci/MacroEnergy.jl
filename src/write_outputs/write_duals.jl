@@ -156,8 +156,8 @@ Extracts dual values from CO2 cap policy budget constraints and exports them to
 Long-format CSV with columns:
 - `Node`: Node ID
 - `CO2_Shadow_Price`: Carbon price (shadow price of the CO2 cap constraint)
-- `CO2_Slack`: Weighted sum over subperiods of the slack, i.e. the amount by which the cap is exceeded, in
-  the cap's unit (`missing` for nodes without a slack)
+- `CO2_Slack`: The amount by which the cap is exceeded over the period, in the cap's unit: the period slack,
+  or the weighted sum of the subperiod slacks under Benders (`missing` for nodes without a slack)
 
 # Arguments
 - `results_dir::AbstractString`: Directory where CSV file will be written
@@ -208,14 +208,9 @@ function write_co2_cap_duals(
         # Calculate penalty cost if slack variables exist
         if haskey(price_unmet_policy(node), ct_type)
             
-            # Get slack variables and penalty price
+            # Slack quantity over the period, in input units like the flows
             slack_var_key = Symbol(string(ct_type) * "_Slack")
-            slack_vars = value.(policy_slack_vars(node)[slack_var_key])
-
-            # Weighted slack quantity across all subperiods, in input units like the flows
-            co2_slack_sum = sum(subperiod_indices(node)) do w
-                subperiod_weight(node, w) * slack_vars[w]
-            end
+            co2_slack_sum = policy_slack_quantity(policy_slack_vars(node)[slack_var_key], node)
 
             push!(co2_slack_vars, scaling * co2_slack_sum)
         else

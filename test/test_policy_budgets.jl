@@ -5,15 +5,24 @@ using HiGHS
 using JuMP
 import MacroEnergy
 import MacroEnergy:
+    CO2CapConstraint,
     Node,
+    add_period_to_model!,
+    compute_slack_cost,
     create_optimizer,
+    finalize_model_objective!,
     generate_model,
     get_edges,
     get_nodes,
+    get_settings,
     id,
     load_case,
+    policy_slack_quantity,
+    policy_slack_vars,
     receives_only,
-    solution_algorithm
+    solution_algorithm,
+    subperiod_indices,
+    use_subperiod_policy_slacks!
 
 const test_path = joinpath(@__DIR__, "test_small_case")
 
@@ -77,7 +86,46 @@ function test_receive_only_budgets_are_nonnegative()
     end
 end
 
+# co2_sink_1 gets a penalty far below its cap's shadow price, so exceeding the cap is cheaper than abating.
+function test_priced_cap_slack_forms()
+    @testset "A priced CO2 cap has one period slack, or one per subperiod in the Benders form" begin
+        function build(subperiod_slacks::Bool)
+            case = load_case(test_path)
+            system = case.systems[1]
+            sink = only(n for n in get_nodes(system) if id(n) == :co2_sink_1)
+            sink.price_unmet_policy[CO2CapConstraint] = 1.0
+            model = if subperiod_slacks
+                # The Monolithic build of `generate_model` in a model marked as Benders.
+                m = Model(HiGHS.Optimizer)
+                use_subperiod_policy_slacks!(m)
+                @variable(m, vREF == 1)
+                costs = (Dict(), Dict(), Dict(), Dict())
+                add_period_to_model!(m, system, nothing, costs...)
+                finalize_model_objective!(m, get_settings(case), costs...)
+                m
+            else
+                generate_model(case, create_optimizer(HiGHS.Optimizer), solution_algorithm(case))
+            end
+            set_silent(model)
+            optimize!(model)
+            @test termination_status(model) == MOI.OPTIMAL
+            return (; model, sink, slack = policy_slack_vars(sink)[:CO2CapConstraint_Slack])
+        end
+
+        period, subperiod = build(false), build(true)
+        @test period.slack isa VariableRef
+        @test length(subperiod.slack) == length(subperiod_indices(subperiod.sink)) == 3
+        @test objective_value(period.model) ≈ objective_value(subperiod.model) rtol = 1e-6
+        quantity = policy_slack_quantity(period.slack, period.sink)
+        @test quantity > 1.0
+        @test quantity ≈ policy_slack_quantity(subperiod.slack, subperiod.sink) rtol = 1e-6
+        @test compute_slack_cost(period.sink) ≈ quantity rtol = 1e-12
+        @test compute_slack_cost(period.sink) ≈ compute_slack_cost(subperiod.sink) rtol = 1e-6
+    end
+end
+
 test_receives_only_topology()
 test_receive_only_budgets_are_nonnegative()
+test_priced_cap_slack_forms()
 
 end # module TestPolicyBudgets

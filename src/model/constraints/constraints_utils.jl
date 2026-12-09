@@ -439,3 +439,23 @@ function validate_location_ids(system::System, ids, context::AbstractString)
     isempty(unknown) || error("$context: unknown location(s) $(join(unknown, ", "))")
     return nothing
 end
+
+"""
+    use_subperiod_policy_slacks!(model)
+
+Mark `model` as a Benders planning problem or subproblem. A priced policy then holds one slack per
+subperiod on its subperiod rows, so every subproblem stays feasible against the planning budgets. In
+any other model it holds one slack on its period row, which pins every budget when the policy binds.
+"""
+use_subperiod_policy_slacks!(model::Model) = (model.ext[:subperiod_policy_slacks] = true; nothing)
+
+subperiod_policy_slacks(model::Model) = get(model.ext, :subperiod_policy_slacks, false)::Bool
+
+"""
+    policy_slack_quantity(slack, y)
+
+The slack of a priced policy over the period: the period slack, or ``\\sum_w W_w s_w`` with the
+subperiods and weights of `y` (a node or an edge) when there is one slack per subperiod.
+"""
+policy_slack_quantity(slack::Union{Number,AbstractVariableRef}, y) = value(slack)
+policy_slack_quantity(slack, y) = sum(subperiod_weight(y, w) * value(slack[w]) for w in subperiod_indices(y))

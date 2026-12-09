@@ -110,7 +110,7 @@ subperiod ``w`` with weight ``W_w``:
 \begin{aligned}
     x_w = \sum_{t \in w} W_w \sum_{a} \Big( \alpha_a \sum_{e \in E_a} \sigma_e\, \text{flow}(e, t)
         - I \sum_{q \in Q_a} \text{flow}(q, t) \Big) &\leq B_w \\
-    \sum_w B_w &\leq s
+    \sum_w B_w - s &= 0
 \end{aligned}
 ```
 
@@ -120,8 +120,9 @@ subperiod ``w`` with weight ``W_w``:
   another makes up for it.
 - The slack ``s \geq 0`` costs `price_unmet_policy` per tonne, and is 0 without a price.
 - Under Benders the budgets are planning variables summing to 0. Each subperiod row then carries its
-  own priced slack ``W_w s_w``, so a subproblem stays feasible. Without a price, the rows are relaxed
-  by `IncludeSubproblemSlacksAutomatically` like the node policy constraints.
+  own priced slack ``W_w s_w``, so a subproblem stays feasible, as for the node `CO2CapConstraint`.
+  Without a price, the rows are relaxed by `IncludeSubproblemSlacksAutomatically` like the node policy
+  constraints.
 - The price of the standard in currency per tonne is ``-S \cdot \text{dual} / (\text{df} \cdot
   \text{opexmult})`` of the period row, as for `co2_cap_duals.csv`.
 
@@ -150,7 +151,6 @@ MacroEnergy.carbon_intensity_energy_share
 MacroEnergy.fixed_product_ratio
 MacroEnergy.add_carbon_intensity_budgets!
 MacroEnergy.add_carbon_intensity_budget_rows!
-MacroEnergy.prepare_carbon_intensity_for_benders!
 MacroEnergy.carbon_intensity_rows_to_relax
 MacroEnergy.carbon_intensity_result_rows
 MacroEnergy.collect_carbon_intensity_rows
