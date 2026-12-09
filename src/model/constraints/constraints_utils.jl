@@ -431,3 +431,11 @@ function constraint_types(m::Module = MacroEnergy)
     isempty(CONSTRAINT_TYPES) && register_constraint_types!(m)
     return CONSTRAINT_TYPES
 end
+
+# Every id must name a `Location` of the system, so a typo does not silently empty a row.
+function validate_location_ids(system::System, ids, context::AbstractString)
+    known = Set(id(l) for l in system.locations if l isa Location)
+    unknown = [l for l in ids if !(l in known)]
+    isempty(unknown) || error("$context: unknown location(s) $(join(unknown, ", "))")
+    return nothing
+end

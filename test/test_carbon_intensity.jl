@@ -499,6 +499,9 @@ end
 const SMALL_CASE = joinpath(@__DIR__, "test_small_case")
 const BENDERS_SETTINGS = joinpath(@__DIR__, "test_benders", "settings", "benders_settings.json")
 const SIMPLEX = ("solver" => "simplex",)
+# HiGHS ipx for the Benders runs: with the `run_case` default ipm they are far slower.
+const IPX_PLANNING = ("solver" => "ipx", "run_crossover" => "off", "ipm_optimality_tolerance" => 1e-3)
+const IPX_SUBPROBLEM = ("solver" => "ipx", "run_crossover" => "on", "ipm_optimality_tolerance" => 1e-3)
 
 function edit_json(f, file::AbstractString)
     data = JSON3.read(read(file, String), Dict{String,Any}; allow_inf = true)
@@ -590,7 +593,7 @@ function test_end_to_end()
 
             benders_settings = Dict{String,Any}("SolutionAlgorithm" => "Benders")
             benders = write_case!(joinpath(tmp, "benders"); payload = _ -> electricity_standard(target; price), settings = benders_settings)
-            run_quiet(benders)
+            run_quiet(benders; planning_optimizer_attributes = IPX_PLANNING, subproblem_optimizer_attributes = IPX_SUBPROBLEM)
             @test discounted_total(results_dir(benders)) ≈ priced_cost rtol = 2e-3
             bpool = read_csv(only(find_files(benders, "carbon_intensity.csv")))
             # The slack quantity is a flat direction of the objective, so Benders pins it only to its tolerance.
@@ -602,7 +605,7 @@ function test_end_to_end()
             # Without a price, the subproblem slacks relax the subperiod rows.
             hard = write_case!(joinpath(tmp, "benders_hard"); payload = _ -> electricity_standard(target), settings = benders_settings,
                 subproblem_slacks = true)
-            run_quiet(hard)
+            run_quiet(hard; planning_optimizer_attributes = IPX_PLANNING, subproblem_optimizer_attributes = IPX_SUBPROBLEM)
             @test discounted_total(results_dir(hard)) ≈ mono_cost rtol = 2e-3
             hpool = read_csv(only(find_files(hard, "carbon_intensity.csv")))
             @test only(hpool.realised_intensity) <= target * (1 + 1e-3)
