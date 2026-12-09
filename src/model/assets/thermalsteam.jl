@@ -269,5 +269,7 @@ function make(asset_type::Type{ThermalSteam}, data::AbstractDict{Symbol,Any}, sy
         get(transform_data, :emission_rate, 0.0) * flow(fuel_edge) == flow(co2_edge)
     )
 
+    add_intensity_shares!(data, :steam => steam_edge, :elec => elec_edge)
+
     return ThermalSteam(id, asset_tags(data), steam_transform, steam_edge, fuel_edge, elec_edge, co2_edge)
 end

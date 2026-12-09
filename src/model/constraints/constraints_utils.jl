@@ -432,13 +432,12 @@ function constraint_types(m::Module = MacroEnergy)
     return CONSTRAINT_TYPES
 end
 
-# Every id must name a `Location` of the system, so a typo does not silently empty a row.
-function validate_location_ids(system::System, ids, context::AbstractString)
-    known = Set(id(l) for l in system.locations if l isa Location)
-    unknown = [l for l in ids if !(l in known)]
-    isempty(unknown) || error("$context: unknown location(s) $(join(unknown, ", "))")
-    return nothing
-end
+# A system-scope constraint may add linking variables and a planning row, as node policies do; most add neither.
+add_linking_variables!(::AbstractTypeConstraint, ::System, ::Model) = nothing
+planning_model!(::AbstractTypeConstraint, ::System, ::Model) = nothing
+
+# The slack cost of a system-scope policy constraint, in model units before discounting.
+policy_slack_cost(::AbstractTypeConstraint) = 0.0
 
 """
     use_subperiod_policy_slacks!(model)

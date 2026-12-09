@@ -411,5 +411,7 @@ function make(asset_type::Type{BECCSLiquidFuels}, data::AbstractDict{Symbol,Any}
         get(transform_data, :capture_rate, 1.0) * flow(biomass_edge) == flow(co2_captured_edge)
     )
 
+    add_intensity_shares!(data, :gasoline => gasoline_edge, :jetfuel => jetfuel_edge, :diesel => diesel_edge, :elec_production => elec_production_edge)
+
     return BECCSLiquidFuels(id, asset_tags(data), beccs_transform, biomass_edge, gasoline_edge, jetfuel_edge, diesel_edge, elec_production_edge, elec_consumption_edge, co2_edge, co2_emission_edge, co2_captured_edge)
 end

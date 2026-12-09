@@ -195,9 +195,9 @@ macro process_data(name, data, get_from_tuples)
         # But we do want to keep both copies of the constraints.
         # Therefore, we recursive_merge! the constraints, and then
         # merge the rest of the data.
+        # The defaults are often a Dict{Symbol,Bool}; widen them so a constraint can carry an object payload.
         if haskey($data, :constraints)
-            recursive_merge!($defaults_name[:constraints], $data[:constraints])
-            $data[:constraints] = $defaults_name[:constraints]
+            $data[:constraints] = recursive_merge!(Dict{Symbol,Any}($defaults_name[:constraints]), $data[:constraints])
         end
         merge!($defaults_name, $data)
         $name = process_data($defaults_name)

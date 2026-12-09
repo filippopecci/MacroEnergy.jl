@@ -392,6 +392,8 @@ function make(asset_type::Type{BlastFurnaceBasicOxygenFurnace}, data::AbstractDi
         flow(co2_edge) == get(transform_data, :emission_rate, 0.0) * flow(crudesteel_edge)
     )
 
+    add_intensity_shares!(data, :crudesteel => crudesteel_edge, :elec => elec_edge)
+
     return BlastFurnaceBasicOxygenFurnace(id, asset_tags(data),
             bfbof_transform, 
             ironore_edge, 

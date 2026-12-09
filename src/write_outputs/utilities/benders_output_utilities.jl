@@ -114,7 +114,7 @@ end
 
 Struct holding results from all Benders subproblems, with one vector per output type.
 Each vector has one `DataFrame` per subproblem (same ordering). Use `.flows`, `.storage_levels`,
-`.nsd`, `.curtailment`, `.losses`, `.operational_costs`, and `.flow_credits` for write functions.
+`.nsd`, `.curtailment`, `.losses`, `.operational_costs`, `.flow_credits` and `.carbon_intensity` for write functions.
 
 # Fields
 - `flows::Vector{DataFrame}`: Flow time-series, one DataFrame per subproblem
@@ -124,9 +124,10 @@ Each vector has one `DataFrame` per subproblem (same ordering). Use `.flows`, `.
 - `losses::Vector{DataFrame}`: Losses of lossy edges time-series, one per subproblem
 - `operational_costs::Vector{DataFrame}`: Operational costs (VariableOM, Fuel, Startup, NSD, Supply, Slack), one per subproblem
 - `flow_credits::Vector{DataFrame}`: Annual weighted credit payments in original units, one per subproblem
+- `carbon_intensity::Vector{DataFrame}`: Emissions, output and slack of each carbon intensity standard, one per subproblem
 
 # Indexing and iteration
-- `subproblems_data[i]` returns a NamedTuple `(flows=..., storage_levels=..., nsd=..., curtailment=..., losses=..., operational_costs=..., flow_credits=...)` for subproblem `i`
+- `subproblems_data[i]` returns a NamedTuple `(flows=..., storage_levels=..., nsd=..., curtailment=..., losses=..., operational_costs=..., flow_credits=..., carbon_intensity=...)` for subproblem `i`
 - `for d in subproblems_data` yields that NamedTuple for each subproblem
 - Supports `length`, `firstindex`, `lastindex`, `push!`, `pop!`
 """
@@ -138,10 +139,11 @@ struct SubproblemsData
     losses::Vector{DataFrame} # one per subproblem
     operational_costs::Vector{DataFrame} # one per subproblem
     flow_credits::Vector{DataFrame} # original units, annual weighted payments
+    carbon_intensity::Vector{DataFrame} # original units, period totals of each standard
 end
 SubproblemsData(flows, storage_levels, nsd, curtailment, losses, operational_costs) =
     SubproblemsData(flows, storage_levels, nsd, curtailment, losses, operational_costs,
-        [empty_flow_credits() for _ in eachindex(flows)])
+        [empty_flow_credits() for _ in eachindex(flows)], [empty_carbon_intensity_results() for _ in eachindex(flows)])
 SubproblemsData(n::Int64) = SubproblemsData(Vector{DataFrame}(undef, n), Vector{DataFrame}(undef, n), Vector{DataFrame}(undef, n), Vector{DataFrame}(undef, n), Vector{DataFrame}(undef, n), Vector{DataFrame}(undef, n))
 function SubproblemsData(results::Vector{NamedTuple})
     subproblems_data = SubproblemsData(length(results))
@@ -151,7 +153,7 @@ function SubproblemsData(results::Vector{NamedTuple})
     return subproblems_data
 end
 function Base.length(subproblems_data::SubproblemsData)
-    @assert length(subproblems_data.flows) == length(subproblems_data.storage_levels) == length(subproblems_data.nsd) == length(subproblems_data.operational_costs) == length(subproblems_data.curtailment) == length(subproblems_data.losses) == length(subproblems_data.flow_credits)
+    @assert length(subproblems_data.flows) == length(subproblems_data.storage_levels) == length(subproblems_data.nsd) == length(subproblems_data.operational_costs) == length(subproblems_data.curtailment) == length(subproblems_data.losses) == length(subproblems_data.flow_credits) == length(subproblems_data.carbon_intensity)
     return length(subproblems_data.flows)
 end
 Base.iterate(s::SubproblemsData, i::Int=1) = i > length(s) ? nothing : (s[i], i + 1)
@@ -164,6 +166,7 @@ function Base.getindex(subproblems_data::SubproblemsData, i::Int64)
         losses=subproblems_data.losses[i],
         operational_costs=subproblems_data.operational_costs[i],
         flow_credits=subproblems_data.flow_credits[i],
+        carbon_intensity=subproblems_data.carbon_intensity[i],
     )
 end
 function Base.setindex!(subproblems_data::SubproblemsData, results::NamedTuple, i::Int64)
@@ -174,6 +177,7 @@ function Base.setindex!(subproblems_data::SubproblemsData, results::NamedTuple, 
     subproblems_data.losses[i] = results.losses
     subproblems_data.operational_costs[i] = results.operational_costs
     subproblems_data.flow_credits[i] = get(results, :flow_credits, empty_flow_credits())
+    subproblems_data.carbon_intensity[i] = get(results, :carbon_intensity, empty_carbon_intensity_results())
 end
 function Base.push!(subproblems_data::SubproblemsData, results::NamedTuple)
     push!(subproblems_data.flows, results.flows)
@@ -183,6 +187,7 @@ function Base.push!(subproblems_data::SubproblemsData, results::NamedTuple)
     push!(subproblems_data.losses, results.losses)
     push!(subproblems_data.operational_costs, results.operational_costs)
     push!(subproblems_data.flow_credits, get(results, :flow_credits, empty_flow_credits()))
+    push!(subproblems_data.carbon_intensity, get(results, :carbon_intensity, empty_carbon_intensity_results()))
 end
 function Base.pop!(subproblems_data::SubproblemsData)
     pop!(subproblems_data.flows)
@@ -192,6 +197,7 @@ function Base.pop!(subproblems_data::SubproblemsData)
     pop!(subproblems_data.losses)
     pop!(subproblems_data.operational_costs)
     pop!(subproblems_data.flow_credits)
+    pop!(subproblems_data.carbon_intensity)
 end
 flows(subproblems_data::SubproblemsData) = subproblems_data.flows
 storage_levels(subproblems_data::SubproblemsData) = subproblems_data.storage_levels
@@ -213,6 +219,7 @@ Returns a NamedTuple containing:
 - losses: DataFrame
 - operational_costs: DataFrame
 - flow_credits: DataFrame
+- carbon_intensity: DataFrame
 
 # Arguments
 - `system::System`: The system to extract results from
@@ -287,8 +294,9 @@ function extract_subproblem_results(system::System, scaling::Float64)
         slack_cost = compute_slack_cost(node)
         slack_cost > 0 && push!(cost_rows, (zone=zone, type=node_type, category=:UnmetPolicyPenalty, value=slack_cost * scaling^2))
     end
-    for (zone, slack_cost) in carbon_intensity_slack_costs(system)
-        slack_cost > 0 && push!(cost_rows, (zone=zone, type="CarbonIntensityConstraint", category=:UnmetPolicyPenalty, value=slack_cost * scaling^2))
+    for ct in system.constraints
+        slack_cost = policy_slack_cost(ct)
+        slack_cost > 0 && push!(cost_rows, (zone="system", type=string(nameof(typeof(ct))), category=:UnmetPolicyPenalty, value=slack_cost * scaling^2))
     end
     nsd_df = isempty(nsd_dfs) ? DataFrame() : reduce(vcat, nsd_dfs)
 
@@ -310,7 +318,8 @@ function extract_subproblem_results(system::System, scaling::Float64)
         curtailment=curtailment_df,
         losses=losses_df,
         operational_costs=operational_costs_df,
-        flow_credits=get_flow_credits(system, scaling)
+        flow_credits=get_flow_credits(system, scaling),
+        carbon_intensity=carbon_intensity_results(system, scaling),
     )
 end
 

@@ -317,6 +317,8 @@ function make(asset_type::Type{ConstrainedFossilLiquidFuels}, data::AbstractDict
         get(transform_data, :diesel_emission_rate, 0.0) * flow(fossil_diesel_edge) == flow(co2_edge),
     )
 
+    add_intensity_shares!(data, :gasoline => gasoline_edge, :jetfuel => jetfuel_edge, :diesel => diesel_edge)
+
     return ConstrainedFossilLiquidFuels(
         id,
         asset_tags(data),

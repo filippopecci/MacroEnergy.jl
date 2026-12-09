@@ -393,5 +393,7 @@ function make(asset_type::Type{SyntheticLiquidFuels}, data::AbstractDict{Symbol,
         )
     end
 
+    add_intensity_shares!(data, :gasoline => gasoline_edge, :jetfuel => jetfuel_edge, :diesel => diesel_edge)
+
     return SyntheticLiquidFuels(id, asset_tags(data), synthetic_liquid_fuels_transform, co2_captured_edge, co2_captured_return_edge, gasoline_edge, jetfuel_edge, diesel_edge, elec_edge, h2_edge, co2_emission_edge)
 end

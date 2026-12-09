@@ -289,7 +289,12 @@ function get_policy_constraints_to_relax(system::System)
                 end
             end
         end
-    end 
-    append!(policy_constraints, carbon_intensity_rows_to_relax(system))
+    end
+    for ct in system.constraints
+        append!(policy_constraints, policy_rows_to_relax(ct))
+    end
     return policy_constraints
 end
+
+# The unpriced rows of a system-scope policy constraint, relaxed by the subproblem slacks.
+policy_rows_to_relax(::AbstractTypeConstraint) = JuMPConstraint[]

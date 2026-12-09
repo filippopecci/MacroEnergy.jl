@@ -254,7 +254,9 @@ function planning_model!(system::System, model::Model)
 
     add_constraints_by_type!(system, model, PlanningConstraint)
 
-    add_carbon_intensity_budget_rows!(system, model)
+    for ct in system.constraints
+        planning_model!(ct, system, model)
+    end
 
 end
 
@@ -316,7 +318,9 @@ end
 
 function add_linking_variables!(system::System, model::Model)
 
-    add_carbon_intensity_budgets!(system, model)
+    for ct in system.constraints
+        add_linking_variables!(ct, system, model)
+    end
 
     for location in system.locations
         add_linking_variables!(location, model)
